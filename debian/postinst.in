@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        case "@SERVICE@" in
+            victoria-metrics|vmalert)
+                if ! getent passwd prometheus >/dev/null; then
+                    adduser --system --group --no-create-home --home /var/lib/prometheus prometheus
+                fi
+                install -d -o prometheus -g prometheus /etc/victoria-metrics
+                ;;
+        esac
+        if [ "@SERVICE@" = victoria-metrics ]; then
+            install -d -o prometheus -g prometheus /var/lib/victoria-metrics
+        fi
+        if [ -d /run/systemd/system ]; then
+            systemctl daemon-reload || true
+            # Restarts on upgrade only if already running.
+            systemctl try-restart @SERVICE@.service || true
+        fi
+        ;;
+esac

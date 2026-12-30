@@ -1,0 +1,1 @@
+ARGS="-httpListenAddr=127.0.0.1:8880 -rule=/etc/victoria-metrics/alerts/*.yml -datasource.url=http://127.0.0.1:8428 -remoteWrite.url=http://127.0.0.1:8428 -remoteRead.url=http://127.0.0.1:8428 -notifier.url=http://127.0.0.1:9093"

@@ -1,0 +1,1 @@
+ARGS="-httpListenAddr=127.0.0.1:9428 -storageDataPath=/var/lib/victoria-logs -retentionPeriod=30d"

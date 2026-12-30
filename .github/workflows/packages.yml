@@ -1,0 +1,136 @@
+name: Packages
+
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      product:
+        description: 'What to build'
+        type: choice
+        options: [all, victoria-metrics, victoria-logs]
+        default: all
+      version:
+        description: 'Upstream version, e.g. 1.159.0 (empty = latest; needs a single product)'
+        required: false
+      force:
+        description: 'Rebuild and upload even if already published'
+        type: boolean
+        default: false
+
+concurrency:
+  group: packages
+
+permissions:
+  contents: read
+
+env:
+  # Bump when packaging changes but the upstream version does not.
+  VICTORIA_METRICS_REVISION: '1'
+  VICTORIA_LOGS_REVISION: '1'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.check.outputs.matrix }}
+    steps:
+      - name: Compare upstream releases with our releases
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRODUCT: ${{ inputs.product || 'all' }}
+          INPUT_VERSION: ${{ inputs.version }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ -n "$INPUT_VERSION" ] && [ "$PRODUCT" = all ]; then
+            echo "::error::choose a single product when giving a version"
+            exit 1
+          fi
+
+          # A release here is created only after a successful upload, so it
+          # marks the version as published. List rather than probe one tag, so
+          # an API failure fails the job instead of looking like "not found".
+          tags=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases" -q '.[].tag_name')
+          matrix='[]'
+
+          check() { # <product> <upstream repo> <revision>
+            local version tag build=true
+            if [ "$PRODUCT" != all ] && [ "$PRODUCT" != "$1" ]; then return; fi
+            version="$INPUT_VERSION"
+            if [ -z "$version" ]; then
+              version=$(gh api "repos/VictoriaMetrics/$2/releases/latest" -q .tag_name)
+            fi
+            version="${version#v}"
+            if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::unexpected $1 version '$version'"
+              exit 1
+            fi
+            tag="$1-$version-$3"
+            if grep -qxF "$tag" <<<"$tags" && [ "$FORCE" != true ]; then
+              build=false
+            else
+              matrix=$(jq -c --arg product "$1" --arg repo "$2" --arg version "$version" \
+                --arg revision "$3" --arg tag "$tag" '. + [$ARGS.named]' <<<"$matrix")
+            fi
+            echo "$tag: build=$build" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+
+          check victoria-metrics VictoriaMetrics "$VICTORIA_METRICS_REVISION"
+          check victoria-logs VictoriaLogs "$VICTORIA_LOGS_REVISION"
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    if: needs.check.outputs.matrix != '[]'
+    strategy:
+      fail-fast: false
+      max-parallel: 1   # one writer to the deb repo at a time
+      matrix:
+        include: ${{ fromJSON(needs.check.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    # upload-debian-pkg-action runs bare `apt install`, so it needs root.
+    container: debian:trixie
+    permissions:
+      contents: write   # create the release
+    steps:
+      - name: Install deps
+        run: apt-get update && apt-get -y --no-install-recommends install ca-certificates curl
+
+      - uses: actions/checkout@v7
+
+      - name: Build packages
+        env:
+          PRODUCT: ${{ matrix.product }}
+          VERSION: ${{ matrix.version }}
+          REVISION: ${{ matrix.revision }}
+        run: ./build.sh "$PRODUCT" "$VERSION" "$REVISION"
+
+      - name: Test install
+        run: |
+          apt-get -y --no-install-recommends install ./dist/*.deb
+          for deb in dist/*.deb; do
+            for bin in $(dpkg-deb --fsys-tarfile "$deb" | tar -t | grep '^./usr/bin/.'); do
+              "${bin#.}" --version
+            done
+          done
+
+      - name: Upload debs to repository
+        uses: yeti-switch/upload-debian-pkg-action@v4
+        with:
+          pkgs: dist/*.deb
+          gpg_private_key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg_passphrase: ${{ secrets.GPG_PASSPHRASE }}
+          s3_codename: trixie
+          s3_prefix: tools
+          s3_access_key_id: ${{ secrets.DEB_AWS_ACCESS_KEY_ID }}
+          s3_secret_access_key: ${{ secrets.DEB_AWS_SECRET_ACCESS_KEY }}
+          s3_endpoint_url: ${{ secrets.DEB_AWS_ENDPOINT }}
+
+      # Keep last: this marks the version as published.
+      - name: Create release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ matrix.tag }}
+          body: https://github.com/VictoriaMetrics/${{ matrix.repo }}/releases/tag/v${{ matrix.version }}
+          files: dist/*.deb

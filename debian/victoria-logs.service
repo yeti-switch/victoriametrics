@@ -1,0 +1,18 @@
+[Unit]
+Description=VictoriaLogs log database
+Documentation=https://docs.victoriametrics.com/victorialogs/
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=victoria-logs
+EnvironmentFile=/etc/default/victoria-logs
+ExecStart=/usr/bin/victoria-logs $ARGS
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+LimitNOFILE=1048576
+
+[Install]
+WantedBy=multi-user.target
