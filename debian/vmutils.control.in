@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: amd64
 Section: database
 Priority: optional
-Maintainer: YETI Switch <dev@yeti-switch.org>
+Maintainer: YETI Switch <team@yeti-switch.org>
 Homepage: https://victoriametrics.com
 Description: VictoriaMetrics utilities
  vmagent, vmalert, vmalert-tool, vmauth, vmbackup, vmrestore and vmctl.

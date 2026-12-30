@@ -3,7 +3,7 @@ Version: @VERSION@
 Architecture: amd64
 Section: database
 Priority: optional
-Maintainer: YETI Switch <dev@yeti-switch.org>
+Maintainer: YETI Switch <team@yeti-switch.org>
 Homepage: https://docs.victoriametrics.com/victorialogs/
 Description: VictoriaLogs single-node log database
  Official upstream binary, repackaged for the YETI repository.
