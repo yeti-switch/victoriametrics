@@ -5,6 +5,5 @@ Section: database
 Priority: optional
 Maintainer: YETI Switch <dev@yeti-switch.org>
 Homepage: https://victoriametrics.com
-Depends: adduser
 Description: VictoriaMetrics single-node time series database
  Official upstream binary, repackaged for the YETI repository.

@@ -5,8 +5,8 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=prometheus
-Group=prometheus
+DynamicUser=yes
+ConfigurationDirectory=victoria-metrics
 EnvironmentFile=/etc/default/vmalert
 ExecStart=/usr/bin/vmalert $ARGS
 ExecReload=/bin/kill -HUP $MAINPID

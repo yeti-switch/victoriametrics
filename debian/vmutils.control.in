@@ -5,7 +5,6 @@ Section: database
 Priority: optional
 Maintainer: YETI Switch <dev@yeti-switch.org>
 Homepage: https://victoriametrics.com
-Depends: adduser
 Description: VictoriaMetrics utilities
  vmagent, vmalert, vmalert-tool, vmauth, vmbackup, vmrestore and vmctl.
  Official upstream binaries, repackaged for the YETI repository.

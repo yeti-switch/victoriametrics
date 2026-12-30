@@ -5,8 +5,9 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=prometheus
-Group=prometheus
+DynamicUser=yes
+StateDirectory=victoria-metrics
+ConfigurationDirectory=victoria-metrics
 EnvironmentFile=/etc/default/victoria-metrics
 ExecStart=/usr/bin/victoria-metrics $ARGS
 ExecReload=/bin/kill -HUP $MAINPID
